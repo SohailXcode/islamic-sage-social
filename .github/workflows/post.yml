@@ -1,0 +1,23 @@
+name: Post to Instagram
+on:
+  schedule:
+    - cron: '*/15 * * * *'  # every 15 minutes; publish.py posts whatever is due
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: post
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 publish.py
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - name: Remember what was posted
+        run: |
+          git config user.name "islamic-sage-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add posted.txt 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "Posted" && git push)

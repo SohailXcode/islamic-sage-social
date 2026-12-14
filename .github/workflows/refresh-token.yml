@@ -1,0 +1,19 @@
+name: Keep the Instagram token alive
+on:
+  schedule:
+    - cron: '0 3 * * 1'  # every Monday; Instagram tokens last 60 days unless refreshed
+  workflow_dispatch:
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refresh and save the new token
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          [ -n "$IG_TOKEN" ] || { echo "IG_TOKEN secret not set yet: nothing to do"; exit 0; }
+          case "$IG_TOKEN" in EAA*) echo "system-user token: never expires, nothing to do"; exit 0;; esac
+          NEW=$(curl -sf "https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=$IG_TOKEN" | python3 -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+          echo "::add-mask::$NEW"
+          gh secret set IG_TOKEN --repo "$GITHUB_REPOSITORY" --body "$NEW"
