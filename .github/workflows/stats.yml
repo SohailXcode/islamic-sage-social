@@ -1,0 +1,22 @@
+name: Daily reel stats (public numbers only)
+on:
+  schedule:
+    - cron: '30 3 * * *'  # 09:00 India time, before the studio's 10:00 daily task
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: post
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 stats.py
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - run: |
+          git config user.name "islamic-sage-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add stats.json
+          git diff --cached --quiet || (git commit -m "Daily stats" && git pull --rebase -q && git push)
