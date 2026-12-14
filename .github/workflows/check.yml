@@ -1,0 +1,32 @@
+name: Check Instagram connection (posts nothing)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/check.yml']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask Instagram who this token is for
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.parse, urllib.error
+          token, uid = os.environ.get('IG_TOKEN', '').strip(), os.environ.get('IG_USER_ID', '').strip()
+          if not token or not uid:
+              print('::error::IG_TOKEN or IG_USER_ID secret is missing'); sys.exit(1)
+          host = 'graph.facebook.com' if token.startswith('EAA') else 'graph.instagram.com'
+          def get(path, **p):
+              p['access_token'] = token
+              try:
+                  with urllib.request.urlopen(f'https://{host}/v23.0/{path}?' + urllib.parse.urlencode(p), timeout=60) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as e:
+                  msg = e.read().decode(errors='replace').replace(token, '***')[:300]
+                  print(f'::error::Instagram said no ({e.code}) on {path}: {msg}'); sys.exit(1)
+          me = get(uid, fields='username,media_count')
+          quota = get(f'{uid}/content_publishing_limit', fields='quota_usage,config')
+          print(f"::notice::Connected to @{me.get('username')} ({me.get('media_count')} posts). Publishing quota: {quota.get('data')}")
+          PY
