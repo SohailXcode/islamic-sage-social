@@ -79,26 +79,33 @@ def publish(folder):
     return call('POST', f'{user}/media_publish', creation_id=container)['id']
 
 
+def mark(folder):
+    """Record a folder as done straight away, so a later failure in the same run can never post it twice."""
+    with open('posted.txt', 'a') as f:
+        f.write(folder + '\n')
+
+
 def main():
     now = dt.datetime.now(IST)
     posted = set(open('posted.txt').read().split()) if os.path.exists('posted.txt') else set()
-    due = []
+    queue = []
     for folder in sorted(glob.glob('posts/????-??-??/????/')):
         folder = folder.rstrip('/')
         when = dt.datetime.strptime(folder[6:], '%Y-%m-%d/%H%M').replace(tzinfo=IST)
-        if folder not in posted and when <= now:
-            due.append((when, folder))
-    done = []
+        if folder not in posted:
+            queue.append((when, folder))
+    due = [(w, f) for w, f in queue if w <= now]
     for when, folder in due:
         if now - when > LATE:
-            print(f'skipped (too late): {folder}')
-            done.append(folder)
-        else:
-            print(f'posted {folder}: {publish(folder)}')
-            done.append(folder)
-            break  # one post per run; the next run takes the next one
-    with open('posted.txt', 'a') as f:
-        f.writelines(d + '\n' for d in done)
+            print(f'skipped (too late): {folder}'); mark(folder); continue
+        print(f'posted {folder}: {publish(folder)}'); mark(folder)
+        # Every reel's Story goes up in the same run, right after the reel (queued a few minutes later),
+        # so a slow or missed scheduler run can never leave a reel without its Story.
+        if not os.path.exists(os.path.join(folder, 'story')):
+            for w2, f2 in queue:
+                if when < w2 <= when + dt.timedelta(minutes=15) and os.path.exists(os.path.join(f2, 'story')) and (w2, f2) not in due:
+                    print(f'posted story {f2}: {publish(f2)}'); mark(f2)
+                    posted.add(f2)
     if not due:
         print('nothing due')
 
