@@ -8,6 +8,7 @@ permissions:
 concurrency: post
 jobs:
   stats:
+    if: false  # PAUSED by the owner 29 Dec 2026: delete this line to resume
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
