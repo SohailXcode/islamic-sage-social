@@ -1,0 +1,23 @@
+name: Delete the automation's reels (one-off, owner's order 31 Dec 2026)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/delete.yml', 'delete_targets.json']
+permissions:
+  contents: write
+concurrency: post
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 delete.py
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - if: always()
+        run: |
+          git config user.name "islamic-sage-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add deleted.txt 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "Delete results" && git push)
