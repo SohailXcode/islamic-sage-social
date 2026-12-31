@@ -13,8 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 delete.py
         env:
-          IG_TOKEN: ${{ secrets.IG_TOKEN }}
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_DELETE_TOKEN: ${{ secrets.IG_DELETE_TOKEN }}
       - if: always()
         run: |
           git config user.name "islamic-sage-bot"

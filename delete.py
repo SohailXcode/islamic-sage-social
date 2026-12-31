@@ -2,16 +2,22 @@
 A reel is deleted only if its caption's first line matches a target exactly AND it was posted within 3 h 05 min after that target's slot (the poster skips anything later). Extra copies in that window are the automation's double posts and are deleted too.
 If any target is not found, nothing is deleted. Results go to deleted.txt (no token is ever written)."""
 import json, os, sys, urllib.request, urllib.parse, urllib.error, datetime as dt
-HOST = 'graph.facebook.com' if os.environ.get('IG_TOKEN', '').startswith('EAA') else 'graph.instagram.com'
-API = f"https://{HOST}/v23.0"
+# Instagram only allows deleting through Facebook Login (graph.facebook.com, permission instagram_manage_contents),
+# so this uses the IG_DELETE_TOKEN secret (a Facebook user token), not the posting token.
+TOKEN = os.environ.get('IG_DELETE_TOKEN', '')
+if not TOKEN.startswith('EAA'): sys.exit('IG_DELETE_TOKEN secret is not set yet (a Facebook token starting EAA): nothing done')
+API = "https://graph.facebook.com/v24.0"
 def req(method, path, **p):
-    p['access_token'] = os.environ['IG_TOKEN']; q = urllib.parse.urlencode(p)
+    p['access_token'] = TOKEN; q = urllib.parse.urlencode(p)
     r = urllib.request.Request(f'{API}/{path}?{q}', method=method)
     try:
         with urllib.request.urlopen(r, timeout=60) as x: return json.load(x)
     except urllib.error.HTTPError as e: return {'error': f'{e.code} {e.read().decode()[:300]}'}
 T = json.load(open('delete_targets.json', encoding='utf-8'))
-uid = os.environ['IG_USER_ID']; media = []; after = None
+pages = req('GET', 'me/accounts', fields='instagram_business_account{id,username}').get('data', [])
+ig = [p['instagram_business_account'] for p in pages if p.get('instagram_business_account', {}).get('username') == 'islamic.sage']
+if len(ig) != 1: sys.exit(f'could not find islamic.sage through the token\'s Facebook Pages ({len(pages)} pages seen)')
+uid = ig[0]['id']; media = []; after = None
 while True:
     p = {'fields': 'id,caption,timestamp,permalink,media_product_type', 'limit': 100}
     if after: p['after'] = after
