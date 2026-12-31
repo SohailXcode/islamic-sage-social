@@ -2,7 +2,7 @@ name: Delete the automation's reels (one-off, owner's order 31 Dec 2026)
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/delete.yml', 'delete_targets.json']
+    paths: ['.github/workflows/delete.yml', 'delete_targets.json', 'delete.py']
 permissions:
   contents: write
 concurrency: post
